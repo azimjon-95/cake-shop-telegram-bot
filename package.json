@@ -14,7 +14,7 @@
         "lint": "echo \"Lint yo‘q (ixtiyoriy)\"",
         "health": "node -e \"console.log('OK')\"",
         "voice:check": "node scripts/voice-check.js",
-        "test:voice": "node test/voice.unit.test.js && node test/voice.ffmpeg.test.js && node test/voice.http.test.js && node test/voice.integration.test.js && node test/idempotency.test.js && node test/expense.supplier.test.js"
+        "test:voice": "node test/voice.unit.test.js && node test/voice.ffmpeg.test.js && node test/voice.http.test.js && node test/voice.integration.test.js && node test/idempotency.test.js && node test/expense.supplier.test.js && node test/logout.test.js"
     },
     "dependencies": {
         "dayjs": "^1.11.19",

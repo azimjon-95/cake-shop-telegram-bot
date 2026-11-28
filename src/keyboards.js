@@ -26,6 +26,7 @@ function mainMenuKeyboard(waUrl) {
         [{ text: "📌 Qarzlar" }, { text: "🔒 Kasani yopish" }],
         [{ text: "📦 Kirim (Taminot)" }, { text: "📆 Oylik hisobot" }],
         [{ text: "🎁 Kashback orqali xarid" }, { text: "📋 Menyu" }],
+        [{ text: "🚪 Chiqish" }],
     ];
     return { keyboard, resize_keyboard: true };
 }

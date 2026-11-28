@@ -4,6 +4,8 @@ const { isAuthed, setMode, getUserBranch, loginByPin, autoLogin, redis } = requi
 const { branchName, getBranches } = require("../../services/branches");
 const { ADMIN_TG_ID } = require("../../config");
 
+const { isLogoutText, performLogout } = require("../../logic/logout");
+
 const PIN_PROMPT = "🔑 Do'kon PIN-kodini kiriting:";
 
 function readyText(branchId) {
@@ -35,6 +37,11 @@ async function handleTopCommands(bot, msg) {
             { reply_markup: mainMenuKeyboard() }
         );
         return true;
+    }
+
+    // 🚪 Chiqish: tugma yoki kalit so'z (faqat so'zning o'zi bo'lsa) — uz/ru/en
+    if (isLogoutText(text)) {
+        return performLogout(bot, msg, await isAuthed(userId));
     }
 
     if (text === "/start") {

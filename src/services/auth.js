@@ -198,6 +198,21 @@ async function getUserBranch(userId) {
     return DEFAULT_BRANCH;
 }
 
+// ── CHIQISH ───────────────────────────────────────────────
+// Sessiya + filial tozalanadi (Worker.branchId ham — aks holda /start da avtomatik qayta kirib ketadi),
+// ochiq oqim holatlari o'chadi, keyingi xabar PIN sifatida qabul qilinadi (boshqa filial PIN'i ham mumkin).
+const FLOW_KEYS = ["await_pay_amount", "await_del", "pur_state", "exp_state", "await_cashback", "bal_edit",
+    "owner_withdraw", "close_cash", "vsale", "vexp"];
+
+async function logout(userId) {
+    await clearAuthed(userId);
+    await safeDel(branchKey(userId));
+    try { await Worker.updateOne({ tgId: userId }, { $set: { branchId: null } }); } catch { }
+    for (const k of FLOW_KEYS) await safeDel(`${k}:${userId}`);
+    await setMode(userId, "await_password");
+    setCurrentBranch(DEFAULT_BRANCH);
+}
+
 // ── KIRISH ────────────────────────────────────────────────
 // 1) PIN: do'kon PIN-kodi → o'sha filialga kiradi
 // 2) Worker (faol) va filiali oldin PIN bilan belgilangan bo'lsa — PIN so'ramasdan
@@ -242,5 +257,6 @@ module.exports = {
     getUserBranch,
     loginByPin,
     autoLogin,
+    logout,
     isRedisAlive,
 };
