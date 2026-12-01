@@ -24,6 +24,7 @@ const {
 const { getUserBranch } = require("../services/auth");
 const { balanceFor, supplierDebtSum } = require("../services/branchData");
 const { getCompare } = require("../services/dashboardCompare");
+const TEST_ID = "test";
 
 // ✅ from/to parse helper (ISO yoki date string)
 // Agar from/to berilmasa => bugun (Toshkent TZ)
@@ -49,15 +50,15 @@ function getRangeFromQuery(req) {
 const isAdminReq = (req) => isAdminId(req?.tgUser?.id);
 
 // Qaysi filial ma'lumoti ko'rsatiladi:
-//   admin  → ?branch=all|sang|toda (default: all)
-//   boshqa → faqat o'z filiali (so'ralgan qiymat e'tiborga olinmaydi)
+//   WebApp ga ruxsati bor har kim → ?branch=all|sang|toda (default: all)
+//   TEST filial (dasturchi) → faqat TEST ma'lumoti
 async function resolveBranch(req) {
-    if (isAdminReq(req)) {
-        const q = String(req.query.branch || "").toLowerCase();
-        if (q === ALL || !q) return ALL;
-        return normBranch(q);
-    }
-    return getUserBranch(Number(req?.tgUser?.id));
+    const own = await getUserBranch(Number(req?.tgUser?.id));
+    if (own === TEST_ID) return TEST_ID; // dasturchi TEST filiali — haqiqiy ma'lumot bilan aralashmaydi
+    const q = String(req.query.branch || "").toLowerCase();
+    if (!q || q === ALL) return ALL;
+    const b = normBranch(q);
+    return b === TEST_ID ? ALL : b;
 }
 
 function webappRoutes({ botToken, customerBotToken, io }) {
@@ -74,10 +75,13 @@ function webappRoutes({ botToken, customerBotToken, io }) {
         try {
             const admin = isAdminReq(req);
             const own = await getUserBranch(Number(req.tgUser.id));
-            const list = Object.values(getBranches()).map(({ id, name, short }) => ({ id, name, short }));
+            const canSwitch = own !== TEST_ID; // ruxsati bor hamma ikkala filialni ko'radi
+            const list = Object.values(getBranches())
+                .filter(b => (canSwitch ? b.id !== TEST_ID : b.id === TEST_ID))
+                .map(({ id, name, short }) => ({ id, name, short }));
             return res.json({
                 ok: true,
-                data: { isAdmin: admin, branch: own, branches: list, selected: await resolveBranch(req) },
+                data: { isAdmin: admin, canSwitch, branch: own, branches: list, selected: await resolveBranch(req) },
             });
         } catch (e) {
             return res.status(500).json({ ok: false, error: e.message });
