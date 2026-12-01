@@ -23,6 +23,7 @@ const {
 } = require("../services/branches");
 const { getUserBranch } = require("../services/auth");
 const { balanceFor, supplierDebtSum } = require("../services/branchData");
+const { getCompare } = require("../services/dashboardCompare");
 
 // ✅ from/to parse helper (ISO yoki date string)
 // Agar from/to berilmasa => bugun (Toshkent TZ)
@@ -126,6 +127,23 @@ function webappRoutes({ botToken, customerBotToken, io }) {
                 },
             });
         } catch (e) {
+            return res.status(500).json({ ok: false, error: e.message });
+        }
+    });
+
+    // =========================
+    // 🏁 COMPARE — filiallar raqobati (bugungi kartalar + davr bo'yicha kirim/chiqim/o'sish)
+    // GET /api/webapp/dashboard/compare?from=ISO&to=ISO&branch=all|sang|toda[&fresh=1]
+    // admin: tanlangan filial(lar); boshqalar: faqat o'z filiali
+    // =========================
+    r.get("/dashboard/compare", async (req, res) => {
+        try {
+            const { from, to } = getRangeFromQuery(req);
+            const scope = await resolveBranch(req);
+            const data = await getCompare({ from, to, scope, fresh: req.query.fresh === "1" });
+            return res.json({ ok: true, data });
+        } catch (e) {
+            console.error("compare error:", e);
             return res.status(500).json({ ok: false, error: e.message });
         }
     });

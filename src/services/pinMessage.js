@@ -1,10 +1,11 @@
 // src/services/pinMessage.js
-// Guruhga pin xabar: Hisobotlar + har filial uchun Print Station tugmasi.
-// Filiallar bitta guruhni bo'lishsa — bitta xabar, har filial uchun alohida Print tugmasi.
-// Guruhda web_app tugmasi ishlamaydi (faqat private chatda), shuning uchun oddiy url tugmalar.
+// Guruhga pin xabar: BITTA tugma — boshqaruv paneli (Mini App).
+// Print Station havolalari endi panel ichida (filial bo'yicha).
+// Guruhda web_app tugmasi ishlamaydi (faqat private chatda), shuning uchun t.me/<bot>?startapp url tugmasi.
 
-const { WEBAPP_URL } = require("../config");
-const { branchIds, getBranch, groupFor } = require("./branches");
+const { branchIds, groupFor } = require("./branches");
+
+const PANEL_BTN_TEXT = "📊 Boshqaruv paneli";
 
 let _lastPinCheck = 0;
 const _sentMessageIds = new Map(); // groupId -> oxirgi yuborilgan xabar ID
@@ -21,8 +22,19 @@ function groupsMap() {
     return map;
 }
 
+// Pin xabar yangi (bitta tugmali) shaklidami?
+function isCurrentPin(pinned) {
+    const btns = (pinned?.reply_markup?.inline_keyboard || []).flat();
+    return btns.length === 1 && String(btns[0]?.url || "").includes("?startapp");
+}
+// Eski shakl (Hisobotlar + Print Station tugmalari) — almashtiriladi
+function isLegacyPin(pinned) {
+    const btns = (pinned?.reply_markup?.inline_keyboard || []).flat();
+    return btns.some(b => String(b?.url || "").includes("/print?branch="));
+}
+
 async function pinInGroup(bot, groupId, branches, forceSend, botUsername) {
-    const base = (WEBAPP_URL || "https://totli-inky.vercel.app").replace(/\/+$/, "");
+    let legacyId = null;
 
     try {
         // ── Eski pinimiz hali turibdimi (restartdan keyin ham aniqlaydi) ──
@@ -30,9 +42,8 @@ async function pinInGroup(bot, groupId, branches, forceSend, botUsername) {
             try {
                 const chat   = await bot.getChat(groupId);
                 const pinned = chat?.pinned_message;
-                const btns   = (pinned?.reply_markup?.inline_keyboard || []).flat();
-                const printCount = btns.filter(b => String(b?.url || "").includes("/print?branch=")).length;
-                const ours = pinned?.message_id === _sentMessageIds.get(groupId) || printCount === branches.length;
+                if (pinned && isLegacyPin(pinned)) legacyId = pinned.message_id;
+                const ours = pinned?.message_id === _sentMessageIds.get(groupId) || isCurrentPin(pinned);
                 if (pinned && ours) {
                     console.log(`✅ [pin] ${groupId}: pin hali turibdi — tegmadik`);
                     return { ok: true, updated: false };
@@ -43,14 +54,8 @@ async function pinInGroup(bot, groupId, branches, forceSend, botUsername) {
         const text = `📈 <b>TOTLI boshqaruv paneliga kirish</b>\n`;
 
         const inline_keyboard = [
-            [{ text: "📊 Hisobotlar", url: `https://t.me/${botUsername}?startapp` }],
+            [{ text: PANEL_BTN_TEXT, url: `https://t.me/${botUsername}?startapp` }],
         ];
-        for (const id of branches) {
-            inline_keyboard.push([{
-                text: `🖨 Print Station — ${getBranch(id).short}`,
-                url: `${base}/print?branch=${id}`,
-            }]);
-        }
 
         const sent = await bot.sendMessage(groupId, text, {
             parse_mode: "HTML",
@@ -65,6 +70,10 @@ async function pinInGroup(bot, groupId, branches, forceSend, botUsername) {
         try {
             await bot.pinChatMessage(groupId, sent.message_id, { disable_notification: true });
             console.log(`📌 [pin] ${groupId}: pin qilindi ✅`);
+            // Eski 3 tugmali xabarni tozalaymiz (o'chirib bo'lmasa — qolaveradi, zarar yo'q)
+            if (legacyId && legacyId !== sent.message_id) {
+                try { await bot.deleteMessage(groupId, legacyId); } catch { }
+            }
         } catch (pinErr) {
             const pm = pinErr?.message || "";
             if (pm.includes("not enough rights") || pm.includes("CHAT_ADMIN_REQUIRED")) {
@@ -122,4 +131,4 @@ function schedulePinChecker(bot) {
     console.log("📌 [pin] Scheduler ishga tushdi — har 2 soatda tekshiradi");
 }
 
-module.exports = { ensurePinnedMiniAppLinkInGroup, schedulePinChecker };
+module.exports = { ensurePinnedMiniAppLinkInGroup, schedulePinChecker, _internals: { isCurrentPin, isLegacyPin, PANEL_BTN_TEXT } };
