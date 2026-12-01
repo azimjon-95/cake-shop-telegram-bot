@@ -2,7 +2,7 @@ const { mainMenuKeyboard, startKeyboard, webAppButtons } = require("../../keyboa
 const { WEBAPP_URL } = require("../../config");
 const { isAuthed, setMode, getUserBranch, loginByPin, autoLogin, redis } = require("../../services/auth");
 const { branchName, getBranches } = require("../../services/branches");
-const { ADMIN_TG_ID } = require("../../config");
+const { isAdminId } = require("../../services/admins");
 
 const { isLogoutText, performLogout } = require("../../logic/logout");
 
@@ -89,9 +89,18 @@ async function handleTopCommands(bot, msg) {
         return true;
     }
 
+    // Telegram ID va admin holatini ko'rsatadi (ADMIN_TG_ID ni to'g'ri yozish uchun)
+    if (text === "/myid") {
+        await bot.sendMessage(chatId,
+            `🆔 Telegram ID: <code>${userId}</code>\n👑 Admin: <b>${isAdminId(userId) ? "ha" : "yo'q"}</b>` +
+            (isAdminId(userId) ? "" : "\n\nAdmin bo'lish uchun serverdagi <code>.env</code> ga <code>ADMIN_TG_ID=" + userId + "</code> yozing va botni qayta ishga tushiring."),
+            { parse_mode: "HTML" });
+        return true;
+    }
+
     // Admin: filialni PIN siz almashtirish
     if (text === "/filial") {
-        if (!ADMIN_TG_ID || Number(userId) !== Number(ADMIN_TG_ID)) return true;
+        if (!isAdminId(userId)) return true;
         const cur = await getUserBranch(userId);
         const rows = Object.values(getBranches()).map(b => ([{
             text: (b.id === cur ? "✅ " : "") + b.name,

@@ -17,7 +17,7 @@ const { allowWebAppUsers } = require("../middlewares/allowWebAppUsers");
 const { saveSaleWithTx } = require("../logic/storage");
 const { saveExpenseWithTx } = require("../logic/storage");
 const Worker = require("../models/Worker");
-const { ADMIN_TG_ID } = require("../config");
+const { isAdminId } = require("../services/admins");
 const {
     getBranch, getBranches, normBranch, withBranch, ALL,
 } = require("../services/branches");
@@ -46,7 +46,7 @@ function getRangeFromQuery(req) {
     return { from, to };
 }
 
-const isAdminReq = (req) => !!(ADMIN_TG_ID && Number(req?.tgUser?.id) === Number(ADMIN_TG_ID));
+const isAdminReq = (req) => isAdminId(req?.tgUser?.id);
 
 // Qaysi filial ma'lumoti ko'rsatiladi:
 //   admin  → ?branch=all|sang|toda (default: all)
