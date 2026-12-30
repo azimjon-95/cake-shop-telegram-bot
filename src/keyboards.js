@@ -7,6 +7,7 @@ const { formatMoney } = require("./utils/money");
 const { escapeHtml } = require("./logic/ui");
 const { currentBranch } = require("./services/branches");
 const { supplierDebtOf } = require("./services/branchData");
+const FEATURES = require("./features");
 
 function monthKeyboard(year) {
     const rows = [];
@@ -25,7 +26,9 @@ function mainMenuKeyboard(waUrl) {
         [{ text: "🧁 Sotish" }, { text: "💸 Chiqim" }],
         [{ text: "📌 Qarzlar" }, { text: "🔒 Kasani yopish" }],
         [{ text: "📦 Kirim (Taminot)" }, { text: "📆 Oylik hisobot" }],
-        [{ text: "🎁 Kashback orqali xarid" }, { text: "📋 Menyu" }],
+        FEATURES.CASHBACK
+            ? [{ text: "🎁 Kashback orqali xarid" }, { text: "📋 Menyu" }]
+            : [{ text: "📋 Menyu" }],
         [{ text: "🚪 Chiqish" }],
     ];
     return { keyboard, resize_keyboard: true };
@@ -40,10 +43,7 @@ function webAppButtons(waUrl) {
                 text: "🌐 Dashboard",
                 web_app: { url: waUrl }
             },
-            {
-                text: "📵 Offline rejim",
-                web_app: { url: `${waUrl}?offline=1` }
-            }
+            ...(FEATURES.OFFLINE ? [{ text: "📵 Offline rejim", web_app: { url: `${waUrl}?offline=1` } }] : [])
         ]]
     };
 }

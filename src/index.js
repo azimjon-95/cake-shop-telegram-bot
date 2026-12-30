@@ -18,6 +18,7 @@ const { scheduleVoiceTmpCleanup } = require("./services/stt");
 const { createDashboardRealtime } = require("./services/dashboardRealtime");
 const { createReceiptRealtime } = require("./services/receiptRealtime");
 const dns = require("dns");
+const FEATURES = require("./features");
 require("./bootstrap/guard"); // pathni sizning strukturaga moslang
 dns.setDefaultResultOrder("ipv4first");
 process.env.TZ = TZ || "Asia/Tashkent";
@@ -121,7 +122,7 @@ async function safe(name, fn) {
         if (bot) console.log("🤖 Bot started");
 
         // ✅ Customer bot — kritik emas
-        const customerBot = await safe("createCustomerBot()", () => createCustomerBot());
+        const customerBot = FEATURES.CASHBACK ? await safe("createCustomerBot()", () => createCustomerBot()) : null;
         if (customerBot) console.log("🎁 Customer Bot started");
 
         // ✅ ChatMenuButton — crash bo‘lishi mumkin, shuning uchun safe

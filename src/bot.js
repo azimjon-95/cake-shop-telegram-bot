@@ -13,7 +13,7 @@ const { onMessage }    = require("./handlers/onMessage");
 const { saveSeenUser } = require("./logic/saveSeenUser");
 const { runWithBranch } = require("./services/branches");
 const { getUserBranch } = require("./services/auth");
-const { webAppButtons } = require("./keyboards");
+const FEATURES = require("./features");
 
 const { scheduleDailyAt2330 }    = require("./services/backupScheduler");
 const { scheduleStatsNotifier }  = require("./services/statsNotifier");
@@ -177,9 +177,9 @@ async function createBot() {
 
     schedulePinChecker(bot); // ✅ Har 2 soatda pin tekshiradi
     scheduleDailyAt2330(bot);
-    scheduleStatsNotifier(bot);
-    scheduleInstagramPost(bot);
-    scheduleSmartNotifier(bot);
+    if (FEATURES.STATS_NOTIFY) scheduleStatsNotifier(bot);
+    if (FEATURES.INSTAGRAM) scheduleInstagramPost(bot);
+    if (FEATURES.SMART_NOTIFY) scheduleSmartNotifier(bot);
 
     bot.onText(/\/start/, async () => {
         ensurePinnedMiniAppLinkInGroup(bot).catch(() => {});
@@ -187,7 +187,7 @@ async function createBot() {
 
     bot.on("callback_query", (q) => safeHandleCallback(bot, q));
     bot.on("message", (msg) => {
-        if (msg.photo) onGroupPhoto(bot, msg).catch(() => {});
+        if (FEATURES.INSTAGRAM && msg.photo) onGroupPhoto(bot, msg).catch(() => {});
         safeHandleMessage(bot, msg);
     });
 

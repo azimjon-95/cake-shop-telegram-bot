@@ -1,5 +1,6 @@
 // src/handlers/onMessage.js
 const dayjs = require("dayjs");
+const FEATURES = require("../features");
 const Debt   = require("../models/Debt");
 const Worker = require("../models/Worker");
 
@@ -104,7 +105,7 @@ async function onMessage(bot, msg) {
     if (del?.handled) return;
 
     // ── Cashback flow
-    const cb = await handleCashbackMessage(bot, chatId, userId, text);
+    const cb = FEATURES.CASHBACK ? await handleCashbackMessage(bot, chatId, userId, text) : null;
     if (cb?.handled) return;
 
     const mode = await getMode(userId);
@@ -197,6 +198,10 @@ async function onMessage(bot, msg) {
     const admin = isAdmin(userId);
 
     if (text === "🎁 Kashback orqali xarid") {
+        // Telefonda eski klaviatura qolgan bo'lishi mumkin — sotuv deb o'qilmasin
+        if (!FEATURES.CASHBACK) {
+            return bot.sendMessage(chatId, "ℹ️ Kashback o'chirilgan.", { reply_markup: mainMenuKeyboard() });
+        }
         await startCashbackFlow(bot, chatId, userId);
         return;
     }
@@ -523,7 +528,7 @@ async function onMessage(bot, msg) {
         // WebApp tugmalari
         const waBtns = webAppButtons(WEBAPP_URL);
         if (waBtns) {
-            const waText = "📱 Ilova: Dashboard va Offline rejim!\nOffline rejimni yuklab oling.";
+            const waText = "📱 Boshqaruv paneli:";
             await bot.sendMessage(chatId, waText, { reply_markup: waBtns });
         }
         return;

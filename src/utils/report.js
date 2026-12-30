@@ -7,8 +7,8 @@ function saleNotifyText({ sellerName, itemsText, paidTotal, debtTotal, phone }) 
     const phoneLine = phone ? `\n📞 <b>Tel:</b> ${phone}` : "";
     return (
         `✅ <b>SOTUV</b>\n\n` +
-        `👤 <b>Sotuvchi:</b> ${sellerName}\n` +
-        `🧾 <b>Items:</b> ${itemsText}\n` +
+        `👤 <b>Sotuvchi:</b> ${escapeHtml(sellerName)}\n` +
+        `🧾 <b>Items:</b> ${escapeHtml(itemsText)}\n` +
         `💰 <b>Tushgan:</b> ${formatMoney(paidTotal)} so'm` +
         debtLine +
         phoneLine +

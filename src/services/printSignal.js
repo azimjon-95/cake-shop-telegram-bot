@@ -4,6 +4,7 @@
 
 const { WEBAPP_URL } = require("../config");
 const { getBranch, normBranch } = require("./branches");
+const FEATURES = require("../features");
 
 function fmt(n) { return Number(n||0).toLocaleString("uz-UZ"); }
 
@@ -106,7 +107,7 @@ function buildReceiptText(sale, cashbackBall, qrUrl) {
 function emitPrintSignal({ sale, receiptToken }) {
     if (!global.io) return;
 
-    const cashbackBall = Math.floor(Number(sale.paidTotal || 0) * 0.10);
+    const cashbackBall = FEATURES.CASHBACK ? Math.floor(Number(sale.paidTotal || 0) * 0.10) : 0;
     const qrUrl = receiptToken?.token && WEBAPP_URL
         ? `${String(WEBAPP_URL).replace(/\/+$/, "")}/receipt?token=${receiptToken.token}`
         : null;

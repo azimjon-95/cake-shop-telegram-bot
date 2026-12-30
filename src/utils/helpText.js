@@ -1,4 +1,6 @@
 // src/utils/helpText.js
+const FEATURES = require("../features");
+
 function helpText() {
     return (
         `ℹ️ <b>BOT QO'LLANMASI</b>\n\n` +
@@ -8,7 +10,7 @@ function helpText() {
         `📌 <b>Qarzlar</b> — ochiq qarzlarni ko'rish va to'lash\n` +
         `🔒 <b>Kasani yopish</b> — bugungi hisobot\n` +
         `📆 <b>Oylik hisobot</b> — oy tanlash\n` +
-        `🎁 <b>Kashback</b> — mijoz balansidan yechish\n` +
+        (FEATURES.CASHBACK ? `🎁 <b>Kashback</b> — mijoz balansidan yechish\n` : "") +
         `🚪 <b>Chiqish</b> — tizimdan chiqish (yoki faqat <i>chiq</i> / <i>выход</i> / <i>logout</i> deb yozing); keyin boshqa filial PIN-kodi bilan kirish mumkin\n\n` +
         `👥 <b>Foydalanuvchi qo'shish</b>:\n` +
         `  Menyu → Foydalanuvchilar → ➕ Foydalanuvchi qo'shish\n` +

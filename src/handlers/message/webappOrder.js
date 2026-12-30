@@ -1,9 +1,11 @@
 const { GROUP_CHAT_ID } = require("../../config");
+const FEATURES = require("../../features");
 const { escHtml, normalizePhone } = require("./helpers");
 
 async function handleWebAppOrder(bot, msg) {
     const wad = msg?.web_app_data?.data;
     if (!wad) return false;
+    if (!FEATURES.WEB_ORDER) return true; // o'chirilgan: guruhga hech narsa ketmaydi
 
     let data;
     try {

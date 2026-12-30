@@ -4,6 +4,7 @@ const Sale = require("../models/Sale");
 const { makeQrPngBuffer } = require("../services/qr");
 const { CUSTOMER_BOT_USERNAME, MIN_QR_PAID } = require("../config");
 const { getBranch } = require("./branches");
+const FEATURES = require("../features");
 
 function roomKey(token) {
     return `receipt:${token}`;
@@ -19,7 +20,7 @@ async function buildReceiptPayload(token) {
     let deepLink = null;
     let qrDataUrl = null;
 
-    if (CUSTOMER_BOT_USERNAME) {
+    if (FEATURES.CASHBACK && CUSTOMER_BOT_USERNAME) {
         deepLink = `https://t.me/${CUSTOMER_BOT_USERNAME}?start=${token}`;
         const pngBuffer = await makeQrPngBuffer(deepLink);
         qrDataUrl = `data:image/png;base64,${pngBuffer.toString("base64")}`;

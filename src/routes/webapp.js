@@ -25,6 +25,7 @@ const { getUserBranch } = require("../services/auth");
 const { balanceFor, supplierDebtSum } = require("../services/branchData");
 const { getCompare } = require("../services/dashboardCompare");
 const TEST_ID = "test";
+const FEATURES = require("../features");
 
 // ✅ from/to parse helper (ISO yoki date string)
 // Agar from/to berilmasa => bugun (Toshkent TZ)
@@ -63,6 +64,12 @@ async function resolveBranch(req) {
 
 function webappRoutes({ botToken, customerBotToken, io }) {
     const r = express.Router();
+
+    // O'chirilgan funksiyalarning yo'llari yopiq
+    const gate = (enabled) => (req, res, next) =>
+        enabled ? next() : res.status(403).json({ ok: false, error: "FEATURE_DISABLED" });
+    r.use("/offline", gate(FEATURES.OFFLINE));
+    r.use("/customer", gate(FEATURES.CASHBACK));
 
     // admin webapp uchun
     r.use("/dashboard", verifyTgWebApp(BOT_TOKEN), allowWebAppUsers);
@@ -226,7 +233,7 @@ function webappRoutes({ botToken, customerBotToken, io }) {
             let deepLink = null;
             let qrDataUrl = null;
 
-            if (CUSTOMER_BOT_USERNAME) {
+            if (FEATURES.CASHBACK && CUSTOMER_BOT_USERNAME) {
                 deepLink = `https://t.me/${CUSTOMER_BOT_USERNAME}?start=${token}`;
                 const pngBuffer = await makeQrPngBuffer(deepLink);
                 qrDataUrl = `data:image/png;base64,${pngBuffer.toString("base64")}`;

@@ -4,6 +4,7 @@ const { isAuthed, setMode, getUserBranch, loginByPin, autoLogin, redis } = requi
 const { branchName, getBranches } = require("../../services/branches");
 const { isAdminId } = require("../../services/admins");
 
+const FEATURES = require("../../features");
 const { isLogoutText, performLogout } = require("../../logic/logout");
 
 const PIN_PROMPT = "🔑 Do'kon PIN-kodini kiriting:";
@@ -60,11 +61,9 @@ async function handleTopCommands(bot, msg) {
 
             // WebApp va Offline tugmalari
             if (waBtns) {
-                const waText =
-                    "📱 Ilova:\n" +
-                    "• Dashboard — real-time hisobot\n" +
-                    "• Offline rejim — internet uzilsa ham sotuv\n\n" +
-                    "Offline rejimni yuklab oling!";
+                const waText = FEATURES.OFFLINE
+                    ? "📱 Ilova:\n• Dashboard — real-time hisobot\n• Offline rejim — internet uzilsa ham sotuv"
+                    : "📱 Boshqaruv paneli — real-time hisobot";
                 await bot.sendMessage(chatId, waText, {
                     parse_mode: "HTML",
                     reply_markup: waBtns,
