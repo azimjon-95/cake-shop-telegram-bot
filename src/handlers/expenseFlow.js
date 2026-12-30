@@ -1,15 +1,13 @@
 // src/handlers/expenseFlow.js
 const dayjs = require("dayjs");
 
-const Expense = require("../models/Expense");
 const Supplier = require("../models/Supplier");
 const { redis, claimOnce } = require("../services/auth");
 
 const { expenseCategoryKeyboard, supplierListKeyboard, mainMenuKeyboard } = require("../keyboards");
 const { formatMoney } = require("../utils/money");
 const { getUserName, escapeHtml } = require("../logic/ui");
-const { nextOrderNo } = require("../services/orderNo");
-const { addBalance, getBalance, isDupKey } = require("../logic/storage");
+const { getBalance, saveExpenseWithTx } = require("../logic/storage");
 const { currentBranch } = require("../services/branches");
 const { supplierDebtOf, applySupplierDebtDelta } = require("../services/branchData");
 const { sendToGroup } = require("../services/notify");
@@ -58,47 +56,32 @@ function expenseGroupText(exp) {
     );
 }
 
-async function saveExpenseSafe({ spender, title, amount, categoryKey, description, supplierId, idemKey }) {
-    // Idempotentlik: shu kalit bilan chiqim allaqachon bo'lsa — qayta yozilmaydi, balans o'zgarmaydi
-    if (idemKey && (await Expense.findOne({ idemKey }).lean())) {
-        return { ok: false, duplicate: true, reason: "ℹ️ Bu chiqim allaqachon saqlangan." };
-    }
-
-    const balance = await getBalance();
-    if (balance < amount) {
+async function saveExpenseSafe({ spender, title, amount, categoryKey, description, supplierId, idemKey, within }) {
+    try {
+        const exp = await saveExpenseWithTx({
+            spender,
+            title: title || getCatLabel(categoryKey || "other"),
+            amount,
+            categoryKey: categoryKey || "other",
+            description: description || "",
+            supplierId,
+            idemKey,
+            within,
+        });
+        return { ok: true, exp };
+    } catch (e) {
+        if (e?.code === "DUPLICATE_OPERATION") return { ok: false, duplicate: true, reason: "ℹ️ Bu chiqim allaqachon saqlangan." };
+        const low = String(e?.message || "").match(/^BALANCE_LOW:(-?\d+)/);
+        if (!low) throw e;
         return {
             ok: false,
             reason:
                 `❌ <b>Balans yetarli emas!</b>\n` +
-                `🏦 Joriy balans: <b>${formatMoney(balance)}</b> so'm\n` +
+                `🏦 Joriy balans: <b>${formatMoney(Number(low[1]))}</b> so'm\n` +
                 `💰 Kerakli: <b>${formatMoney(amount)}</b> so'm\n\n` +
                 `Avval kassaga pul kiriting yoki summani kamaytiring.`
         };
     }
-
-    const branch = currentBranch();
-    const expData = {
-        orderNo:     await nextOrderNo(null),
-        branchId:    branch,
-        spender,
-        title:       title || getCatLabel(categoryKey || "other"),
-        amount,
-        categoryKey: categoryKey || "other",
-        description: description || "",
-    };
-    if (supplierId) expData.supplierId = supplierId;
-    if (idemKey) expData.idemKey = idemKey;
-
-    let exp;
-    try {
-        exp = await Expense.create(expData);
-    } catch (e) {
-        if (idemKey && isDupKey(e)) return { ok: false, duplicate: true, reason: "ℹ️ Bu chiqim allaqachon saqlangan." };
-        throw e;
-    }
-    await addBalance(-amount, null, branch);
-
-    return { ok: true, exp };
 }
 
 // Firmaga to'lov (matn bilan summa yozilganda ham, ovozdan kelgan summa tasdiqlanganda ham shu yo'l)
@@ -120,6 +103,7 @@ async function paySupplierFromState(bot, chatId, userId, st, amount, fallbackNam
     const pay     = Math.min(amount, remain);
     const spender = st.createdBy || { tgId: userId, tgName: fallbackName };
 
+    let supLeft = 0;
     const result = await saveExpenseSafe({
         spender,
         title:       `Firma to'lovi: ${sup.name}`,
@@ -127,7 +111,15 @@ async function paySupplierFromState(bot, chatId, userId, st, amount, fallbackNam
         categoryKey: "supplier",
         supplierId:  sup._id,
         description: "",
-        ...(idemKey ? { idemKey } : {})
+        ...(idemKey ? { idemKey } : {}),
+        // Firma qarzi chiqim bilan bitta tranzaksiyada kamayadi
+        within: async (session) => {
+            const fresh = await Supplier.findById(sup._id).session(session);
+            if (!fresh) throw new Error("Firma topilmadi");
+            applySupplierDebtDelta(fresh, currentBranch(), -pay);
+            await fresh.save({ session });
+            supLeft = supplierDebtOf(fresh, currentBranch());
+        },
     });
 
     if (!result.ok) {
@@ -135,10 +127,6 @@ async function paySupplierFromState(bot, chatId, userId, st, amount, fallbackNam
         await bot.sendMessage(chatId, result.reason, { parse_mode: "HTML" });
         return true;
     }
-
-    applySupplierDebtDelta(sup, currentBranch(), -pay);
-    await sup.save();
-    const supLeft = supplierDebtOf(sup, currentBranch());
 
     await sendToGroup(bot, expenseGroupText(result.exp));
     await redis.del(KEY(userId));
@@ -431,7 +419,10 @@ async function onExpenseMessage(bot, msg) {
             await bot.sendMessage(chatId, "❌ Summa noto'g'ri. Masalan: 100000");
             return true;
         }
-        await paySupplierFromState(bot, chatId, userId, st, amount, getUserName(msg));
+        // Ketma-ket ikki xabar bitta to'lovni ikki marta yozmasin
+        if (!(await claimOnce(`exp_pay_lock:${userId}`, 30))) return true;
+        try { await paySupplierFromState(bot, chatId, userId, st, amount, getUserName(msg)); }
+        finally { await redis.del(`exp_pay_lock:${userId}`); }
         return true;
     }
 

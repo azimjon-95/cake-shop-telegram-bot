@@ -10,12 +10,14 @@ let counter = { balance: 1000000 }; const expenses = [];
 stub("services/orderNo", { nextOrderNo: async () => "N" + (expenses.length + 1) });
 stub("services/notify", { sendToGroup: async () => { } });
 stub("keyboards", { expenseCategoryKeyboard: () => ({}), supplierListKeyboard: async () => ({ inline_keyboard: [[{ text: "F", callback_data: "exp_sup_select:s1" }]] }), mainMenuKeyboard: () => ({}) });
+const { mongoose } = require(R("db"));
+mongoose.startSession = async () => ({ withTransaction: async (fn) => fn(), endSession() { } });
 const Counter = require(R("models/Counter")), Expense = require(R("models/Expense")), Supplier = require(R("models/Supplier"));
 Counter.findOne = () => ({ session: () => ({ then: (r) => r({ value: counter.balance }) }), lean: async () => ({ value: counter.balance }) });
 Counter.findOneAndUpdate = async (f, u) => { counter.balance += u.$inc.value; return { value: counter.balance }; };
-Expense.create = async (d) => { const e = { ...d, _id: "e" + (expenses.length + 1), createdAt: new Date() }; expenses.push(e); return e; };
+Expense.create = async ([d]) => { const e = { ...d, _id: "e" + (expenses.length + 1), createdAt: new Date() }; expenses.push(e); return [e]; };
 let sup;
-Supplier.findById = async () => sup;
+Supplier.findById = () => ({ session: async () => sup, then: (r, j) => Promise.resolve(sup).then(r, j) });
 const resetSup = () => { sup = { _id: "s1", name: "Firma", debt: 500000, branchDebts: {}, markModified() { }, async save() { } }; };
 
 const flow = require(R("handlers/expenseFlow")), { redis } = require(R("services/auth"));

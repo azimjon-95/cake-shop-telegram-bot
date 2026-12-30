@@ -141,6 +141,11 @@ async function handlePasswordStep(bot, msg, mode) {
         return true;
     }
 
+    if (r.inactive) {
+        await bot.sendMessage(chatId, "⛔ Sizga ruxsat yopilgan. Administratorga murojaat qiling.");
+        return true;
+    }
+
     await bot.sendMessage(chatId, "❌ PIN noto‘g‘ri. Qayta kiriting:");
     return true;
 }

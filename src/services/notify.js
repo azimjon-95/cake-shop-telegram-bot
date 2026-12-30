@@ -10,7 +10,14 @@ async function sendToGroup(bot, text, opts = {}) {
     if (!chatId) return;
 
     const body = noHeader ? String(text) : `${branchHeader(branch)}\n${text}`;
-    await bot.sendMessage(chatId, body, { parse_mode: "HTML", ...rest });
+    // Amal bazaga yozib bo'lingan: guruh xatosi uni qayta kiritishga undamasin
+    try {
+        await bot.sendMessage(chatId, body, { parse_mode: "HTML", ...rest });
+        return true;
+    } catch (e) {
+        console.error("GROUP_SEND_ERROR:", e?.message || e);
+        return false;
+    }
 }
 
 // ── TEST filial: guruhga ketgan har qanday xabar TEST_GROUP_DELETE_SEC (60s) dan keyin o'chadi ──

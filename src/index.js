@@ -15,7 +15,7 @@ const { createRealtime } = require("./services/realtime");
 const { validateBranchConfig } = require("./services/branches");
 const { validateVoiceConfig } = require("./services/voiceConfig");
 const { scheduleVoiceTmpCleanup } = require("./services/stt");
-const { createDashboardRealtime } = require("./services/dashboardRealtime");
+const { attachPrintRooms } = require("./services/printAuth");
 const { createReceiptRealtime } = require("./services/receiptRealtime");
 const dns = require("dns");
 const FEATURES = require("./features");
@@ -104,9 +104,8 @@ async function safe(name, fn) {
         const realtime = createRealtime({ redisUrl: REDIS_URL, io });
         global.realtime = realtime;
 
-        // ✅ DASHBOARD REALTIME
-        const dashRT = createDashboardRealtime({ io, intervalMs: 2500 });
-        dashRT.attachSocketHandlers();
+        // 🖨 Print Station: kalit bilan filial xonasiga ulanadi
+        attachPrintRooms(io);
 
         // ✅ receipt realtime
         const receiptRT = createReceiptRealtime({ io });

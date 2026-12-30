@@ -6,6 +6,7 @@ const Counter = require("../models/Counter");
 const { mongoose } = require("../db");
 const { nextOrderNo } = require("../services/orderNo");
 const { currentBranch, normBranch, balanceKey } = require("../services/branches");
+const { notifyRefresh } = require("../services/live");
 
 // ✅ Balansni atomik o'zgartirish (session bilan yoki sessiyasiz)
 // branchId berilmasa — joriy filial (Sang balansi eski "balance" kalitida)
@@ -110,6 +111,7 @@ async function saveSaleWithTx({ seller, items, phone, noteText, branchId, idemKe
     try {
         let out;
         await session.withTransaction(async () => { out = await run(); });
+        notifyRefresh();
         return out;
     } catch (e) {
         if (idemKey && isDupKey(e)) throw duplicateError(await Sale.findOne({ idemKey }).lean());
@@ -121,7 +123,7 @@ async function saveSaleWithTx({ seller, items, phone, noteText, branchId, idemKe
 
 // ✅ Chiqim saqlash — balans tekshiruvi bilan
 // Agar balans yetmasa, error tashlaydi
-async function saveExpenseWithTx({ spender, title, amount, categoryKey, description, branchId, idemKey }) {
+async function saveExpenseWithTx({ spender, title, amount, categoryKey, description, supplierId, branchId, idemKey, within }) {
     if (!amount || amount <= 0) throw new Error("Summa noto'g'ri");
 
     const session = await mongoose.startSession();
@@ -150,15 +152,18 @@ async function saveExpenseWithTx({ spender, title, amount, categoryKey, descript
         if (categoryKey) expData.categoryKey = categoryKey;
         if (description) expData.description = description;
         if (idemKey) expData.idemKey = idemKey;
+        if (supplierId) expData.supplierId = supplierId;
 
         const exp = (await Expense.create([expData], { session }))[0];
         await addBalance(-amount, session, branch);
+        if (within) await within(session, exp);
         return exp;
     };
 
     try {
         let out;
         await session.withTransaction(async () => { out = await run(); });
+        notifyRefresh();
         return out;
     } catch (e) {
         if (idemKey && isDupKey(e)) throw duplicateError(await Expense.findOne({ idemKey }).lean());

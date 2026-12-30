@@ -25,6 +25,7 @@ const { getUserBranch } = require("../services/auth");
 const { balanceFor, supplierDebtSum } = require("../services/branchData");
 const { getCompare } = require("../services/dashboardCompare");
 const TEST_ID = "test";
+const { printKey } = require("../services/printAuth");
 const FEATURES = require("../features");
 
 // ✅ from/to parse helper (ISO yoki date string)
@@ -85,7 +86,7 @@ function webappRoutes({ botToken, customerBotToken, io }) {
             const canSwitch = own !== TEST_ID; // ruxsati bor hamma ikkala filialni ko'radi
             const list = Object.values(getBranches())
                 .filter(b => (canSwitch ? b.id !== TEST_ID : b.id === TEST_ID))
-                .map(({ id, name, short }) => ({ id, name, short }));
+                .map(({ id, name, short }) => ({ id, name, short, printKey: printKey(id) }));
             return res.json({
                 ok: true,
                 data: { isAdmin: admin, canSwitch, branch: own, branches: list, selected: await resolveBranch(req) },
@@ -196,7 +197,7 @@ function webappRoutes({ botToken, customerBotToken, io }) {
             const agg = async (from, to) => {
                 const rows = await Sale.aggregate([
                     { $match: withBranch({ createdAt: { $gte: from, $lte: to } }, branch) },
-                    { $group: { _id: { $hour: "$createdAt" }, sum: { $sum: "$paidTotal" } } },
+                    { $group: { _id: { $hour: { date: "$createdAt", timezone: zone } }, sum: { $sum: "$paidTotal" } } },
                     { $sort: { _id: 1 } },
                 ]);
 

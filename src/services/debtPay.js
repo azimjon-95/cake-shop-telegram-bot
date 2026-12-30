@@ -1,6 +1,7 @@
 const Debt = require("../models/Debt");
 const { mongoose } = require("../db");
 const { addBalance } = require("../logic/storage");
+const { notifyRefresh } = require("./live");
 const { currentBranch, sameBranch, normBranch } = require("./branches");
 
 // Balans: qarz qaysi filialniki bo'lsa — o'sha filial balansiga tushadi (atomik $inc)
@@ -63,6 +64,7 @@ async function payDebt({ debtId, amount, payer }, { useTx = true } = {}) {
             await session.withTransaction(async () => {
                 out = await run();
             });
+            notifyRefresh();
             return out;
         }
 

@@ -10,7 +10,8 @@ const { makeMonthlyReport } = require("../services/monthlyReport");
 const { payDebt } = require("../services/debtPay");
 const { sendToGroup } = require("../services/notify");
 const { debtPayNotifyText } = require("../utils/report");
-const { redis, setUserBranch } = require("../services/auth");
+const { redis, setUserBranch, isAuthed, revokeSession } = require("../services/auth");
+const { isAdminId } = require("../services/admins");
 const Worker = require("../models/Worker");
 const { formatMoney } = require("../utils/money");
 const { getUserName, escapeHtml, payAmountKeyboard } = require("../logic/ui");
@@ -429,6 +430,18 @@ async function onCallback(bot, q) {
             // ignore
         }
 
+        // Chiqib ketgan / o'chirilgan xodim eski tugmalar orqali hech narsa qila olmaydi
+        if (!(await isAuthed(userId))) {
+            await bot.sendMessage(userId, "🔒 Avval /start bosing.").catch(() => {});
+            return;
+        }
+
+        // Foydalanuvchilarni boshqarish — faqat admin
+        if (/^(toggle_worker|del_worker):/.test(data) && !isAdminId(userId)) {
+            await bot.sendMessage(chatId, "⛔ Faqat admin uchun.");
+            return;
+        }
+
         if (data === "noop") {
             await safeAnswer(bot, q, "✅");
             return;
@@ -540,8 +553,10 @@ async function onCallback(bot, q) {
             const id = data.split(":")[1];
             const worker = await Worker.findById(id);
             if (!worker) { await safeAnswer(bot, q, "Worker topilmadi"); return; }
+            if (isAdminId(worker.tgId)) { await bot.sendMessage(chatId, "⛔ Adminni o'chirib bo'lmaydi."); return; }
             worker.isActive = !worker.isActive;
             await worker.save();
+            if (!worker.isActive) await revokeSession(worker.tgId);
             const statusText = worker.isActive ? "🟢 Faollashtirildi" : "🔴 Nofaol qilindi";
             await safeAnswer(bot, q, statusText);
             try {
@@ -565,7 +580,9 @@ async function onCallback(bot, q) {
             const id = data.split(":")[1];
             const worker = await Worker.findById(id);
             if (!worker) { await safeAnswer(bot, q, "Worker topilmadi"); return; }
+            if (isAdminId(worker.tgId)) { await bot.sendMessage(chatId, "⛔ Adminni o'chirib bo'lmaydi."); return; }
             await Worker.deleteOne({ _id: id });
+            await revokeSession(worker.tgId);
             await safeAnswer(bot, q, "Worker o'chirildi");
             try {
                 await bot.editMessageText(

@@ -104,6 +104,33 @@ function extractMoneyParts(seg) {
     return { priceLike: 0, secondLike: null, hasHyphen: false };
 }
 
+// ================= HIMOYA =================
+// Probel/nuqta bilan yozilgan minglar birlashtiriladi; og'irlik, hajm, kasr va №raqam narx deb o'qilmaydi
+function protect(input) {
+    const kept = [];
+    const keep = (m) => {
+        let n = kept.length, id = "";
+        do { id = String.fromCharCode(97 + (n % 26)) + id; n = Math.floor(n / 26) - 1; } while (n >= 0);
+        kept.push(m);
+        return `\u0001${id}\u0002`;
+    };
+    const text = String(input || "")
+        .replace(/[№#]\s*\d+/g, keep)
+        .replace(/\b\d+(?:[.,]\d+)?\s*(?:kg|кг|gr|gramm|litr|ml|sm|l|g)(?![\p{L}\d])/giu, keep)
+        .replace(/(?<![\d.,])\d{1,3}(?:[ \u00a0.]\d{3})+(?![\d.])/g, (m) => m.replace(/\D/g, ""))
+        // "1.5 ming", "1500 ming", "1,5 mln" — to'liq songa aylantiriladi ("140 ming" eski yo'lda qoladi)
+        .replace(/(?<![\d.,])(\d+(?:[.,]\d{1,2})?)\s*(ming|mln|million)(?![\p{L}\d])/giu, (m, num, unit) => {
+            const value = Number(num.replace(",", "."));
+            const thousands = unit.toLowerCase() === "ming";
+            if (thousands && value < 1000 && !/[.,]/.test(num)) return m;
+            return String(Math.round(value * (thousands ? 1000 : 1000000)));
+        })
+        .replace(/(?<![\d.,])\d{1,2}[.,]\d{1,2}(?![\d.,])(?!\s*min)/gi, keep);
+    const restore = (s) => s.replace(/\u0001([a-z]+)\u0002/g, (_, id) =>
+        kept[[...id].reduce((a, c) => a * 26 + c.charCodeAt(0) - 96, 0) - 1]);
+    return { text, restore };
+}
+
 // ================= SPLIT =================
 function splitSegments(input) {
     const raw = String(input || "").trim();
@@ -192,7 +219,8 @@ function splitSegments(input) {
 
 // ================= MAIN =================
 function parseSaleMessage(input) {
-    const segments = splitSegments(input);
+    const { text, restore } = protect(input);
+    const segments = splitSegments(text);
     const phone = extractPhoneOnlyTel(input);
 
     const items = [];
@@ -224,7 +252,7 @@ function parseSaleMessage(input) {
             else paidTotal = total;
         }
 
-        const name = cleanName(segWithoutQty);
+        const name = restore(cleanName(segWithoutQty));
 
         items.push({
             name,

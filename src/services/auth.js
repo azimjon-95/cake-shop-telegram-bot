@@ -213,6 +213,13 @@ async function logout(userId) {
     setCurrentBranch(DEFAULT_BRANCH);
 }
 
+// Admin boshqa xodimni bloklaganda: faqat o'sha xodim sessiyasi (joriy kontekstga tegmaydi)
+async function revokeSession(userId) {
+    await clearAuthed(userId);
+    await safeDel(branchKey(userId), modeKey(userId));
+    for (const k of FLOW_KEYS) await safeDel(`${k}:${userId}`);
+}
+
 // ── KIRISH ────────────────────────────────────────────────
 // 1) PIN: do'kon PIN-kodi → o'sha filialga kiradi
 // 2) Worker (faol) va filiali oldin PIN bilan belgilangan bo'lsa — PIN so'ramasdan
@@ -225,6 +232,10 @@ async function loginByPin(userId, text) {
         const f = pinFailed(userId);
         return { ok: false, blockedMs: f.until > Date.now() ? f.until - Date.now() : 0 };
     }
+
+    // Nofaol qilingan xodim PIN bilsa ham kira olmaydi
+    const worker = await Worker.findOne({ tgId: userId }).lean();
+    if (worker && worker.isActive === false) return { ok: false, blockedMs: 0, inactive: true };
 
     pinOk(userId);
     await setAuthed(userId);
@@ -258,5 +269,6 @@ module.exports = {
     loginByPin,
     autoLogin,
     logout,
+    revokeSession,
     isRedisAlive,
 };

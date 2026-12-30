@@ -50,8 +50,8 @@ function debtPayNotifyText({ payerName, note, phone, paid, remaining }) {
 function expenseNotifyText({ spenderName, title, amount }) {
     return (
         `❌ <b>CHIQIM</b>\n\n` +
-        `👤 <b>Kim:</b> ${spenderName}\n` +
-        `🧾 <b>Nima:</b> ${title}\n` +
+        `👤 <b>Kim:</b> ${escapeHtml(spenderName)}\n` +
+        `🧾 <b>Nima:</b> ${escapeHtml(title)}\n` +
         `💸 <b>Summa:</b> -${formatMoney(amount)} so'm\n` +
         `🕒 ${formatDT(new Date())}`
     );

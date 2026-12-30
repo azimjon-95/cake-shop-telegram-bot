@@ -21,7 +21,7 @@ function createSafePollingBot(token, name) {
     });
 
     // ✅ webhook conflict bo‘lmasin
-    bot.deleteWebHook({ drop_pending_updates: true }).catch(() => { });
+    bot.deleteWebHook({ drop_pending_updates: false }).catch(() => { });
 
     // Spam oldini olish — bir xil xato 30s da bir marta loglanadi
     const _errCount = {};

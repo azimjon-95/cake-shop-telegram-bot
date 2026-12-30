@@ -1,6 +1,6 @@
 // src/logic/balanceEditFlow.js
 // ✅ Faqat ADMIN_TG_ID uchun — balansni to'g'ridan-to'g'ri tahrirlash
-const { ADMIN_TG_ID } = require("../config");
+const { isAdminId } = require("../services/admins");
 const { getBalance, addBalance } = require("./storage");
 const { redis } = require("../services/auth");
 const { formatMoney } = require("../utils/money");
@@ -9,9 +9,7 @@ const { mainMenuKeyboard } = require("../keyboards");
 
 const KEY = (userId) => `bal_edit:${userId}`;
 
-function isAdmin(userId) {
-    return !!(ADMIN_TG_ID && Number(userId) === Number(ADMIN_TG_ID));
-}
+const isAdmin = (userId) => isAdminId(userId);
 
 async function showBalanceEdit(bot, chatId, userId) {
     if (!isAdmin(userId)) {

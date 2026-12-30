@@ -10,9 +10,21 @@ const { sendToGroup } = require("../services/notify");
 const { redis } = require("../services/auth");
 const { currentBranch, sameBranch, normBranch } = require("../services/branches");
 const { applySupplierDebtDelta } = require("../services/branchData");
-const { ADMIN_TG_ID } = require("../config");
+const { isAdminId } = require("../services/admins");
+const { mongoose } = require("../db");
+const { notifyRefresh } = require("../services/live");
 
-const isAdminId = (id) => !!(ADMIN_TG_ID && Number(id) === Number(ADMIN_TG_ID));
+async function inTx(fn) {
+    const session = await mongoose.startSession();
+    try {
+        let out;
+        await session.withTransaction(async () => { out = await fn(session); });
+        notifyRefresh();
+        return out;
+    } finally {
+        await session.endSession();
+    }
+}
 // Boshqa filial yozuvini faqat admin o'chira oladi
 const canTouch = (doc, userId) => isAdminId(userId) || sameBranch(doc?.branchId, currentBranch());
 
@@ -74,20 +86,24 @@ async function handleDeleteMessage(bot, chatId, userId, text) {
             }
             const expBranch = normBranch(exp.branchId);
 
-            // ✅ 1) balansni qaytaramiz (chiqim o‘chdi => pul o'sha filialga qaytdi)
-            await addBalance(Number(exp.amount || 0), null, expBranch);
-
-            // ✅ 2) agar bu firma to‘lovi bo‘lsa => supplier.debt qaytadi
-            if (exp.categoryKey === "supplier" && exp.supplierId) {
-                const sup = await Supplier.findById(exp.supplierId);
-                if (sup) {
-                    applySupplierDebtDelta(sup, expBranch, Number(exp.amount || 0));
-                    await sup.save();
+            // Avval o'chiramiz: yozuv shu chaqiruvda o'chgan bo'lsagina pul qaytadi
+            const removed = await inTx(async (session) => {
+                const doc = await Expense.findOneAndDelete({ _id: exp._id }, { session });
+                if (!doc) return false;
+                await addBalance(Number(doc.amount || 0), session, expBranch);
+                if (doc.categoryKey === "supplier" && doc.supplierId) {
+                    const sup = await Supplier.findById(doc.supplierId).session(session);
+                    if (sup) {
+                        applySupplierDebtDelta(sup, expBranch, Number(doc.amount || 0));
+                        await sup.save({ session });
+                    }
                 }
+                return true;
+            });
+            if (!removed) {
+                await bot.sendMessage(chatId, "ℹ️ Bu chiqim allaqachon o‘chirilgan.");
+                return { handled: true };
             }
-
-            // ✅ 3) chiqimni o‘chiramiz
-            await Expense.deleteOne({ _id: exp._id });
 
             await bot.sendMessage(chatId, `✅ Chiqim o‘chirildi.\n🆔 ID: ${exp.orderNo}`);
 
@@ -119,15 +135,23 @@ async function handleDeleteMessage(bot, chatId, userId, text) {
             }
             const saleBranch = normBranch(sale.branchId);
 
-            const debt = await Debt.findOne({ saleId: sale._id });
-            if (debt && (debt.payments || []).length > 0) {
+            const result = await inTx(async (session) => {
+                const debt = await Debt.findOne({ saleId: sale._id }).session(session);
+                if (debt && (debt.payments || []).length > 0) return "PAID";
+                const doc = await Sale.findOneAndDelete({ _id: sale._id }, { session });
+                if (!doc) return "GONE";
+                await addBalance(-Number(doc.paidTotal || 0), session, saleBranch);
+                if (debt) await Debt.deleteOne({ _id: debt._id }, { session });
+                return "OK";
+            });
+            if (result === "PAID") {
                 await bot.sendMessage(chatId, "❌ Bu sotuv bo‘yicha qarz to‘lovi bor. O‘chirish mumkin emas.");
                 return { handled: true };
             }
-
-            await addBalance(-Number(sale.paidTotal || 0), null, saleBranch);
-            if (debt) await Debt.deleteOne({ _id: debt._id });
-            await Sale.deleteOne({ _id: sale._id });
+            if (result === "GONE") {
+                await bot.sendMessage(chatId, "ℹ️ Bu sotuv allaqachon o‘chirilgan.");
+                return { handled: true };
+            }
 
             await bot.sendMessage(chatId, `✅ Sotuv o‘chirildi.\n🆔 ID: ${sale.orderNo}`);
 

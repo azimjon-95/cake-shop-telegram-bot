@@ -49,6 +49,13 @@ async function onMessage(bot, msg) {
     // ── Expense hisobot router (ham authentication tekshiradi ichida)
     if (await handleExpenseReportMenu(bot, msg)) return;
 
+    // ── Foydalanuvchilarni boshqarish — faqat admin
+    const userAdminText = ["👥 Foydalanuvchilar", "➕ Foydalanuvchi qo'shish", "📋 Foydalanuvchilar ro'yxati"].includes(text);
+    if ((await isAuthed(userId)) && !isAdmin(userId) && (hasContact || userAdminText || (await getMode(userId)) === "add_worker")) {
+        await setMode(userId, "sale");
+        return bot.sendMessage(chatId, "⛔ Foydalanuvchilarni faqat admin boshqaradi.", { reply_markup: mainMenuKeyboard() });
+    }
+
     // ══════════════════════════════════════════
     //  CONTACT ULASHISH — faqat add_worker rejimida
     // ══════════════════════════════════════════
@@ -306,11 +313,11 @@ async function onMessage(bot, msg) {
             `💼 <b>DUKON FOIDASIDAN</b>
 
 ` +
-            `👤 Kim: <b>${spender.tgName}</b>
+            `👤 Kim: <b>${escapeHtml(spender.tgName)}</b>
 ` +
             `💰 Summa: <b>${formatMoney(amount)} so'm</b>
 ` +
-            (desc ? `📝 Sabab: <b>${desc}</b>
+            (desc ? `📝 Sabab: <b>${escapeHtml(desc)}</b>
 ` : "") +
             `🆔 <code>${exp?.orderNo || ""}</code>`;
 

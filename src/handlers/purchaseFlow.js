@@ -2,7 +2,9 @@
 const Supplier = require("../models/Supplier");
 const Purchase = require("../models/Purchase");
 const Expense = require("../models/Expense");
-const { redis } = require("../services/auth");
+const { redis, claimOnce } = require("../services/auth");
+const { mongoose } = require("../db");
+const { notifyRefresh } = require("../services/live");
 
 const { supplierListKeyboard, purchaseEntryKeyboard, mainMenuKeyboard } = require("../keyboards");
 const { formatMoney } = require("../utils/money");
@@ -252,61 +254,75 @@ async function onPurchaseMessage(bot, msg) {
             return true;
         }
 
-        const supplier = await Supplier.findById(st.supplierId);
+        const createdBy = st.createdBy || { tgId: userId, tgName: getUserName(msg) };
+        const debtAdd = Math.max(0, totalCost - paid);
+        const branch = currentBranch();
+
+        // Ketma-ket ikki xabar bitta kirimni ikki marta yozmasin
+        if (!(await claimOnce(`pur_lock:${userId}`, 30))) return true;
+
+        let supplier, lowBalance = null;
+        const session = await mongoose.startSession();
+        try {
+            // Kirim, chiqim, balans va firma qarzi — hammasi yoki hech biri
+            await session.withTransaction(async () => {
+                lowBalance = null;
+                supplier = await Supplier.findById(st.supplierId).session(session);
+                if (!supplier) return;
+
+                if (paid > 0) {
+                    const balance = await getBalance(session, branch);
+                    if (balance < paid) { lowBalance = balance; return; }
+                }
+
+                await Purchase.create([{
+                    orderNo: await nextOrderNo(session),
+                    branchId: branch,
+                    supplierId: supplier._id,
+                    totalCost,
+                    description: st.desc || "",
+                    createdBy
+                }], { session });
+
+                if (paid > 0) {
+                    await Expense.create([{
+                        orderNo: await nextOrderNo(session),
+                        branchId: branch,
+                        spender: createdBy,
+                        title: `Firma to‘lovi: ${supplier.name}`,
+                        amount: paid,
+                        categoryKey: "supplier",
+                        supplierId: supplier._id,
+                        description: st.desc || ""
+                    }], { session });
+                    await addBalance(-paid, session, branch);
+                }
+
+                if (debtAdd > 0) {
+                    applySupplierDebtDelta(supplier, branch, debtAdd);
+                    await supplier.save({ session });
+                }
+            });
+        } finally {
+            await session.endSession();
+            await redis.del(`pur_lock:${userId}`);
+        }
+
         if (!supplier) {
             await redis.del(KEY(userId));
             await bot.sendMessage(chatId, "❌ Firma topilmadi. Qayta urinib ko‘ring.");
             return true;
         }
-
-        const createdBy = st.createdBy || { tgId: userId, tgName: getUserName(msg) };
-        const debtAdd = Math.max(0, totalCost - paid);
-        const branch = currentBranch();
-
-        // ✅ Balans tekshiruvi — AVVAL (shu filialning o'z balansi). Yetmasa hech narsa yozilmaydi.
-        if (paid > 0) {
-            const balance = await getBalance();
-            if (balance < paid) {
-                await redis.del(KEY(userId));
-                await bot.sendMessage(
-                    chatId,
-                    `❌ <b>Balans yetarli emas!</b>\n💰 Balans: <b>${formatMoney(balance)}</b> so'm\n💸 Kerak: <b>${formatMoney(paid)}</b> so'm`,
-                    { parse_mode: "HTML" }
-                );
-                return true;
-            }
+        if (lowBalance !== null) {
+            await redis.del(KEY(userId));
+            await bot.sendMessage(
+                chatId,
+                `❌ <b>Balans yetarli emas!</b>\n💰 Balans: <b>${formatMoney(lowBalance)}</b> so'm\n💸 Kerak: <b>${formatMoney(paid)}</b> so'm`,
+                { parse_mode: "HTML" }
+            );
+            return true;
         }
-
-        // ✅ Purchase create (schema: totalCost, desc, createdBy)
-        const purchase = await Purchase.create({
-            orderNo: await nextOrderNo(null),
-            branchId: branch,
-            supplierId: supplier._id,
-            totalCost,
-            description: st.desc || "",
-            createdBy
-        });
-
-        // ✅ Agar to‘lov bo‘lsa — Expense yozamiz va shu filial balansidan minus
-        if (paid > 0) {
-            await Expense.create({
-                orderNo: await nextOrderNo(null),
-                branchId: branch,
-                spender: createdBy,
-                title: `Firma to‘lovi: ${supplier.name}`,
-                amount: paid,
-                categoryKey: "supplier",
-                supplierId: supplier._id,
-                description: st.desc || ""
-            });
-            await addBalance(-paid, null, branch);
-        }
-
-        // ✅ Qarzni Supplier.debt ga (va shu filial ulushiga) yig‘amiz
-        if (debtAdd > 0) {
-            applySupplierDebtDelta(supplier, branch, debtAdd);
-            await supplier.save();
-        }
+        notifyRefresh();
 
         await redis.del(KEY(userId));
 

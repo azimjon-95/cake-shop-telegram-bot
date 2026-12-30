@@ -213,6 +213,7 @@ function pinOk(userId) {
 // Server ishga tushganda sozlamani tekshiradi (faqat ogohlantirish)
 function validateBranchConfig() {
     const b = getBranches();
+    if (!env("PIN_SANG") && !env("BOT_PASSWORD")) console.warn("🚨 [branch] PIN_SANG yo'q — standart PIN 1234 ishlayapti. .env ga kuchli PIN yozing!");
     if (!b.toda.pin) console.warn("⚠️ [branch] PIN_TODA .env da yo'q — To'da filiali bilan kirib bo'lmaydi");
     if (b.toda.pin && b.sang.pin === b.toda.pin) {
         console.warn("⚠️ [branch] PIN_SANG va PIN_TODA bir xil! Har filial uchun alohida PIN bering");

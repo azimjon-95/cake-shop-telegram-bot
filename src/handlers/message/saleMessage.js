@@ -111,11 +111,7 @@ async function saveParsedSale(bot, chatId, parsed, seller, idemKey) {
     // ✅ PWA ga avtomatik print signal
     emitPrintSignal({ sale, receiptToken });
 
-    // Sotuv allaqachon saqlangan: guruh xatosi "qayta kiriting" degandek ko'rinmasin
-    try {
-        await sendToGroup(bot, notify);
-    } catch (e) {
-        console.error("SALE_GROUP_SEND_ERROR:", e?.message || e);
+    if ((await sendToGroup(bot, notify)) === false) {
         await bot.sendMessage(chatId, "⚠️ Sotuv saqlandi, lekin guruhga yuborilmadi. Qayta kiritmang.");
     }
 

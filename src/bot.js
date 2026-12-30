@@ -64,7 +64,7 @@ function createSafePollingBot(token, name) {
         },
     });
 
-    bot.deleteWebHook({ drop_pending_updates: true }).catch(() => {});
+    bot.deleteWebHook({ drop_pending_updates: false }).catch(() => {});
 
     bot.on("polling_error", async (err) => {
         const raw = err?.message || String(err);

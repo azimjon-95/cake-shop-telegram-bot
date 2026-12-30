@@ -68,7 +68,7 @@ function purchaseEntryKeyboard() {
 
 function menuKeyboard(isAdmin = false) {
     const rows = [
-        [{ text: "👥 Foydalanuvchilar" }, { text: "ℹ️ Yordam" }],
+        isAdmin ? [{ text: "👥 Foydalanuvchilar" }, { text: "ℹ️ Yordam" }] : [{ text: "ℹ️ Yordam" }],
         [{ text: "💸 Chiqimlar hisobot" }, { text: "🏪 Filialni almashtirish" }],
     ];
     if (isAdmin) {

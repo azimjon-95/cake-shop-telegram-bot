@@ -5,6 +5,7 @@
 const { WEBAPP_URL } = require("../config");
 const { getBranch, normBranch } = require("./branches");
 const FEATURES = require("../features");
+const { room } = require("./printAuth");
 
 function fmt(n) { return Number(n||0).toLocaleString("uz-UZ"); }
 
@@ -117,8 +118,8 @@ function emitPrintSignal({ sale, receiptToken }) {
     // Barcha ulangan PWA larga yuborish
     const branchId = normBranch(sale.branchId);
 
-    // Barcha PWA larga yuboriladi; har Print Station o'z filialini (?branch=) filtrlab oladi
-    global.io.emit("print:receipt", {
+    // Faqat shu filial kaliti bilan ulangan Print Station oladi
+    global.io.to(room(branchId)).emit("print:receipt", {
         branchId,
         receiptText,   // RawBT uchun matn
         sale: {
