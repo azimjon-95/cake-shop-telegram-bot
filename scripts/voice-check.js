@@ -26,6 +26,7 @@ const { execFileSync } = require("child_process");
     try { const v = execFileSync(cfg.ffmpegPath, ["-version"]).toString().split("\n")[0]; line(true, `ffmpeg: ${v}`); }
     catch { line(false, `ffmpeg topilmadi (FFMPEG_PATH=${cfg.ffmpegPath})`); }
 
+    console.log(`STT provayder: ${process.env.AVOZ_API_KEY ? "Avoz (zaxira: OpenAI)" : "OpenAI"}`);
     line(hasKey(), "OPENAI_API_KEY mavjud");
     if (hasKey()) {
         for (const m of [cfg.sttModel, cfg.chatModel]) {
@@ -35,7 +36,12 @@ const { execFileSync } = require("child_process");
     }
 
     const dir = process.argv[2];
-    if (dir) {
+    // Bitta fayl: node scripts/voice-check.js ovoz.ogg  (faqat matnga aylantiradi)
+    if (dir && fs.existsSync(dir) && fs.statSync(dir).isFile()) {
+        const { transcribeLocalFile } = require("../src/services/stt");
+        try { console.log("🎤", await transcribeLocalFile(dir)); }
+        catch (e) { line(false, e?.code || e?.message); }
+    } else if (dir) {
         const casesPath = path.join(dir, "cases.json");
         if (!fs.existsSync(casesPath)) { line(false, `${casesPath} yo'q (namuna: samples/cases.example.json)`); }
         else await evaluate(dir, JSON.parse(fs.readFileSync(casesPath, "utf8")), cfg, (o, m) => line(o, m));

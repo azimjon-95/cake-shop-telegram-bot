@@ -14,7 +14,7 @@
         "lint": "echo \"Lint yo‘q (ixtiyoriy)\"",
         "health": "node -e \"console.log('OK')\"",
         "voice:check": "node scripts/voice-check.js",
-        "test:voice": "node test/voice.unit.test.js && node test/voice.ffmpeg.test.js && node test/voice.http.test.js && node test/voice.integration.test.js && node test/idempotency.test.js && node test/expense.supplier.test.js && node test/logout.test.js && node test/pin.test.js && node test/audit.fixes.test.js"
+        "test:voice": "node test/voice.unit.test.js && node test/voice.ffmpeg.test.js && node test/voice.http.test.js && node test/voice.integration.test.js && node test/idempotency.test.js && node test/expense.supplier.test.js && node test/logout.test.js && node test/pin.test.js && node test/audit.fixes.test.js && node test/avoz.stt.test.js"
     },
     "dependencies": {
         "cors": "^2.8.5",

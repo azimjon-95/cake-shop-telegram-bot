@@ -10,6 +10,7 @@ const { execFile } = require("child_process");
 const { BOT_TOKEN } = require("../config");
 const { openai, VoiceError, mapOpenAiError, withRetry, hasKey } = require("./openai");
 const { getVoiceConfig } = require("./voiceConfig");
+const { hasAvoz, avozTranscribe } = require("./avozStt");
 
 const TMP_BASE = path.join(os.tmpdir(), "totli-voice");
 const STALE_MS = 30 * 60 * 1000;
@@ -159,6 +160,22 @@ function saleHintPrompt() {
 }
 
 async function callTranscription(wavPath, opts, cfg, deadline) {
+    if (hasAvoz()) {
+        const left = deadline - Date.now();
+        // OpenAI zaxirasiga vaqt qolsin
+        const timeout = Math.max(5000, Math.min(30_000, hasKey() ? Math.floor(left / 2) : left));
+        try {
+            return await avozTranscribe(wavPath, timeout);
+        } catch (e) {
+            const status = Number(e?.status || 0);
+            console.warn("[voice] avoz xato:", status || e?.message);
+            if (status === 422) throw new VoiceError("STT_EMPTY_RESULT"); // nutq yo'q
+            if (!hasKey()) {
+                if (status === 402) throw new VoiceError("OPENAI_QUOTA_OR_LIMIT", { cause: e });
+                throw mapOpenAiError(e, "stt");
+            }
+        }
+    }
     const base = { model: cfg.sttModel };
     if (cfg.sttLanguage) base.language = cfg.sttLanguage;           // ISO-639-1 (hujjatlashtirilgan `language`)
     if (opts.kind === "sale") {
@@ -221,7 +238,7 @@ async function convertAndTranscribe(inputPath, dir, opts, cfg, deadline, timings
  * Xato: VoiceError (.code). Bo'sh natija: VoiceError("STT_EMPTY_RESULT").
  */
 async function transcribeTelegramVoice(bot, fileId, opts = {}) {
-    if (!hasKey()) throw new VoiceError("OPENAI_AUTH_FAILED");
+    if (!hasKey() && !hasAvoz()) throw new VoiceError("OPENAI_AUTH_FAILED");
     const cfg = getVoiceConfig();
     const deadline = opts.deadline || Date.now() + cfg.processTimeoutMs;
     const timings = opts.timings || {};
@@ -244,7 +261,7 @@ async function transcribeTelegramVoice(bot, fileId, opts = {}) {
 
 // Mahalliy .ogg faylni matnga (scripts/voice-check.js — haqiqiy audio bilan aniqlikni baholash uchun)
 async function transcribeLocalFile(filePath, opts = {}) {
-    if (!hasKey()) throw new VoiceError("OPENAI_AUTH_FAILED");
+    if (!hasKey() && !hasAvoz()) throw new VoiceError("OPENAI_AUTH_FAILED");
     const cfg = getVoiceConfig();
     const deadline = opts.deadline || Date.now() + cfg.processTimeoutMs;
     const dir = makeRequestDir();
