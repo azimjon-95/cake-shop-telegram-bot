@@ -124,7 +124,8 @@ function isTrusted({ items, phone }, text) {
     const parts = String(text).split(",").filter((s) => s.trim());
     return items.length > 0 && !phone && parts.length === items.length && parts.every((s) => /\d{3}/.test(s)) && items.every((i) => {
         const typical = TYPICAL[i.name], price = Number(i.price), qty = Number(i.qty || 1);
-        return !!typical && price >= typical * 0.4 && price <= typical * (qty > 1 ? 1.5 : 2.5) &&   // 2+ dona: jami summa dona narxi deb olinmasin Number(i.paid ?? price * qty) === price * qty;
+        const max = qty > 1 ? 1.5 : 2.5;   // 2+ dona: jami summa dona narxi deb olinib qolmasin
+        return !!typical && price >= typical * 0.4 && price <= typical * max && Number(i.paid ?? price * qty) === price * qty;
     });
 }
 
