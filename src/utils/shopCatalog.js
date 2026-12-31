@@ -104,4 +104,28 @@ function arrange(text) {
     return out.join(", ");
 }
 
-module.exports = { arrange };
+// Bazadagi odatiy narxlar: keskin farq qilsa (ovoz adashgan bo'lishi mumkin) tasdiq so'raladi
+const TYPICAL = {
+    "Tort": 100000, "Tort Damashniy": 150000, "Tort Damashniy to'rtburchak": 100000, "Tort Damashniy detskiy": 150000,
+    "Tort Bonjur": 130000, "Tort Bonjur mini": 90000, "Tort Bonjur rulet": 90000, "Tort Bonjur to'rtburchak": 100000,
+    "Tort Mahroviy": 130000, "Tort Shokoladniy": 100000, "Tort Rafaelo": 125000, "Kusok tort": 40000, "Benazir": 170000, "Bento": 70000,
+    "Trayfel": 35000, "Trayfel ekler": 15000, "Ekler": 15000, "Medovik": 18000, "Napoleon": 45000, "Limonchik": 30000, "Merenga": 20000,
+    "Festashka": 13000, "Afrikanka": 20000, "Perojniy": 22000, "Perojniy shokoladlik": 20000, "Perojniy malinalik": 20000,
+    "Perojniy Snickers": 20000, "Perojniy Mahroviy": 17000, "Perojniy Benazir": 20000, "Hotdog": 12000, "Hotdog funchozalik": 15000,
+    "Sham": 10000, "Bijildoq": 10000, "Shapkacha": 10000, "Xlopushka": 16000, "Toper": 10000, "Bezak": 10000, "Zvachka": 1000,
+    "Pepsi": 14000, "Pepsi banishli": 10000, "Fanta": 12000, "Kola": 12000, "Kola shisha": 5000, "Fanta shisha": 5000, "Pepsi mini": 5000,
+    "Sprite": 9000, "Adrenalin": 16000, "Rockstar": 12000, "Sting": 7000, "Suv": 5000, "Gazsiz suv": 3500, "Gazli suv": 5000,
+    "Daily suv": 5000, "Bonaqua": 5000, "Anor suv": 10000, "Lal anar": 8000, "Qovun suvi": 8000, "Dovcha": 14000, "Sok": 15000,
+    "Dena": 15000, "Lipton": 12000, "Fuse Tea": 12000, "Kofe": 6000, "Mohito": 12000,
+};
+// Avtomatik saqlash mumkinmi: hamma nom menyuda, narx odatiyga yaqin (0.4x–2.5x), qarz va telefon yo'q
+function isTrusted({ items, phone }, text) {
+    // narxi aytilmagan bo'lak parserda tushib qoladi ("tort 140000, kola") — bunday holda tasdiq
+    const parts = String(text).split(",").filter((s) => s.trim());
+    return items.length > 0 && !phone && parts.length === items.length && parts.every((s) => /\d{3}/.test(s)) && items.every((i) => {
+        const typical = TYPICAL[i.name], price = Number(i.price), qty = Number(i.qty || 1);
+        return !!typical && price >= typical * 0.4 && price <= typical * (qty > 1 ? 1.5 : 2.5) &&   // 2+ dona: jami summa dona narxi deb olinmasin Number(i.paid ?? price * qty) === price * qty;
+    });
+}
+
+module.exports = { arrange, isTrusted };

@@ -8,7 +8,7 @@ const { transcribeTelegramVoice } = require("../../services/stt");
 const { processSaleInput }        = require("./saleMessage");
 const { normalizeSaleTextWithAI } = require("../../services/aiSale");
 const { wordsToDigits } = require("../../utils/uzWords");
-const { arrange } = require("../../utils/shopCatalog");
+const { arrange, isTrusted } = require("../../utils/shopCatalog");
 const { normalizeExpenseVoiceText } = require("../../services/aiExpense");
 const { VoiceError }              = require("../../services/openai");
 const { getVoiceConfig }          = require("../../services/voiceConfig");
@@ -273,10 +273,11 @@ async function handleSaleVoice(bot, msg, cfg) {
                 logVoiceError("sale-ai", aiErr);
                 const digits = wordsToDigits(spoken); usedFallback = true;
                 normalized = arrange(digits);
-                // so'zdan o'girilgan yoki AI umuman yo'q (balans/kalit) — faqat tasdiq bilan saqlanadi
-                mustConfirm = digits !== spoken || ["OPENAI_QUOTA_OR_LIMIT", "OPENAI_AUTH_FAILED"].includes(aiErr?.code);
                 // zahira ham o'qiy olmadi: eshitilgan matn ko'rsatiladi
                 if (!parseSaleMessage(normalized).items.some(i => i.price >= 1000)) { aiErr.spoken = spoken; throw aiErr; }
+                // Menyudagi nom + odatiy narx → avtomatik; notanish bo'lsa tasdiq
+                mustConfirm = !isTrusted(parseSaleMessage(normalized), normalized)
+                    || ["AI_INVALID_OUTPUT", "AI_NORMALIZATION_FAILED"].includes(aiErr?.code);   // AI g'alati javob bergan bo'lsa ham tasdiq
             }
             timings.ai = Date.now() - t1;
             return { spoken, normalized, usedFallback, mustConfirm };
@@ -316,7 +317,7 @@ async function handleSaleVoice(bot, msg, cfg) {
         }
 
         // 5. Saqlash — faqat mavjud sotuv servisi orqali ("saqlandi" xabarini o'sha servis beradi)
-        await safeEdit(bot, chatId, mid, `✅ <b>Tahlil qilindi:</b>\n<code>${esc(normalized)}</code>`);
+        await safeEdit(bot, chatId, mid, `🎤 <i>${esc(spoken)}</i>\n✅ <b>Tahlil qilindi:</b>\n<code>${esc(normalized)}</code>`);
         const t3 = Date.now();
         // tryAI:false — AI ikkinchi marta chaqirilmaydi; idemKey — DB darajasida takroriy yozuvdan himoya
         await processSaleInput(bot, msg, normalized, seller, { tryAI: false, idemKey: voiceIdemKey(msg) });

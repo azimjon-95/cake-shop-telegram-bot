@@ -53,9 +53,15 @@ test("AI ishlamaydi (503) → zahira: ishonchli parse bo'lsa saqlanadi", async (
     reset(); const u = nu(), b = mkBot(); spoken = "Tort 140000, Sham 2ta 5000"; aiFail = Object.assign(new Error("x"), { status: 503 });
     await routeVoiceMessage(b, mkMsg(u)); eq(sales.map(s => s.text), ["Tort 140000, Sham 2ta 5000"]);
 });
-test("AI balansi yo'q + so'zli summa → dastur o'qiydi, faqat tasdiq bilan saqlaydi", async () => {
-    reset(); const u = nu(), b = mkBot(); spoken = "tort yuz qirq ming"; aiFail = Object.assign(new Error("x"), { status: 429, code: "insufficient_quota" });
-    await routeVoiceMessage(b, mkMsg(u)); eq(sales.length, 0); ok(lastButtons(b)?.[0].callback_data === "vsale_ok");
+test("AI balansi yo'q + menyudagi mahsulot → avtomatik saqlaydi", async () => {
+    reset(); const u = nu(), b = mkBot(); spoken = "Tort damashniy yuz qirq ming, cola o'n besh ming."; aiFail = Object.assign(new Error("x"), { status: 429, code: "insufficient_quota" });
+    await routeVoiceMessage(b, mkMsg(u)); eq(sales.map(s => s.text), ["Tort Damashniy 140000, Kola 15000"]);
+});
+test("AI yo'q + notanish nom, g'alati narx yoki qarz → faqat tasdiq", async () => {
+    for (const phrase of ["asalli pirog yuz qirq ming", "tort bir ming besh yuz", "tort yuz qirq ming berdi yuz ming", "tort yuz qirq ming kola", "ikkita perojniy qirq ming"]) {
+        reset(); const u = nu(), b = mkBot(); spoken = phrase; aiFail = Object.assign(new Error("x"), { status: 429, code: "insufficient_quota" });
+        await routeVoiceMessage(b, mkMsg(u)); eq(sales.length, 0, phrase); ok(lastButtons(b)?.[0].callback_data === "vsale_ok", phrase);
+    }
 });
 test("AI ishlamaydi + zahira ham o'qiy olmaydi → saqlanmaydi, eshitilgan matn ko'rsatiladi", async () => {
     reset(); const u = nu(), b = mkBot(); spoken = "tort bir necha so'm"; aiFail = Object.assign(new Error("x"), { status: 429, code: "insufficient_quota" });
