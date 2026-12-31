@@ -7,6 +7,7 @@ const { getUserName }             = require("../../logic/ui");
 const { transcribeTelegramVoice } = require("../../services/stt");
 const { processSaleInput }        = require("./saleMessage");
 const { normalizeSaleTextWithAI } = require("../../services/aiSale");
+const { wordsToDigits } = require("../../utils/uzWords");
 const { normalizeExpenseVoiceText } = require("../../services/aiExpense");
 const { VoiceError }              = require("../../services/openai");
 const { getVoiceConfig }          = require("../../services/voiceConfig");
@@ -264,16 +265,19 @@ async function handleSaleVoice(bot, msg, cfg) {
 
             // 3. AI asosiy; AI ishlamasa — dastur (parseSale) zahira (keyin baribir to'liq tekshiruv)
             const t1 = Date.now();
-            let normalized, usedFallback = false;
+            let normalized, usedFallback = false, mustConfirm = false;
             try {
                 normalized = await normalizeSaleTextWithAI(spoken, { deadline });
             } catch (aiErr) {
                 logVoiceError("sale-ai", aiErr);
-                if (!parseSaleMessage(spoken).items.length) throw aiErr;   // zahira ham ishonchli o'qiy olmadi
-                normalized = spoken; usedFallback = true;
+                normalized = wordsToDigits(spoken); usedFallback = true;
+                // so'zdan o'girilgan yoki AI umuman yo'q (balans/kalit) — faqat tasdiq bilan saqlanadi
+                mustConfirm = normalized !== spoken || ["OPENAI_QUOTA_OR_LIMIT", "OPENAI_AUTH_FAILED"].includes(aiErr?.code);
+                // zahira ham o'qiy olmadi: eshitilgan matn ko'rsatiladi
+                if (!parseSaleMessage(normalized).items.some(i => i.price >= 1000)) { aiErr.spoken = spoken; throw aiErr; }
             }
             timings.ai = Date.now() - t1;
-            return { spoken, normalized, usedFallback };
+            return { spoken, normalized, usedFallback, mustConfirm };
         })(), cfg.processTimeoutMs);
 
         const { spoken } = analysis;
@@ -291,8 +295,9 @@ async function handleSaleVoice(bot, msg, cfg) {
 
         // 4. Tekshiruv (narxlar nutqda haqiqatan aytilganmi, chegaralar)
         const t2 = Date.now();
-        const { normalized, usedFallback } = analysis;
+        const { normalized, usedFallback, mustConfirm } = analysis;
         const v = verifySale(spoken, normalized);
+        if (mustConfirm) v.ok = false;
         if (!v.ok && usedFallback) v.reasons.unshift("AI ishlamadi, dastur tahlili");
         timings.validate = Date.now() - t2;
 
@@ -321,7 +326,8 @@ async function handleSaleVoice(bot, msg, cfg) {
         logTimings("sale", `error:${e?.code || "UNKNOWN"}`, t0, timings);
         const extra = e?.code === "OPENAI_QUOTA_OR_LIMIT" || e?.code === "OPENAI_TEMP_UNAVAILABLE" || e?.code === "OPENAI_AUTH_FAILED"
             ? `\n\n📝 Matn orqali:\n<i>Tort Shokoladniy 120000, Pepsi 17000</i>` : "";
-        await safeEdit(bot, chatId, mid, `${voiceErrorText(e)}${extra}`);
+        const heard = e?.spoken ? `🎤 <b>Eshitildi:</b> <i>${esc(e.spoken)}</i>\n\n` : "";
+        await safeEdit(bot, chatId, mid, `${heard}${voiceErrorText(e)}${extra}`);
     }
 }
 

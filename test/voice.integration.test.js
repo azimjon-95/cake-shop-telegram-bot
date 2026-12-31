@@ -53,9 +53,13 @@ test("AI ishlamaydi (503) → zahira: ishonchli parse bo'lsa saqlanadi", async (
     reset(); const u = nu(), b = mkBot(); spoken = "Tort 140000, Sham 2ta 5000"; aiFail = Object.assign(new Error("x"), { status: 503 });
     await routeVoiceMessage(b, mkMsg(u)); eq(sales.map(s => s.text), ["Tort 140000, Sham 2ta 5000"]);
 });
-test("AI ishlamaydi + zahira ham o'qiy olmaydi → saqlanmaydi, tushunarli xabar", async () => {
+test("AI balansi yo'q + so'zli summa → dastur o'qiydi, faqat tasdiq bilan saqlaydi", async () => {
     reset(); const u = nu(), b = mkBot(); spoken = "tort yuz qirq ming"; aiFail = Object.assign(new Error("x"), { status: 429, code: "insufficient_quota" });
-    await routeVoiceMessage(b, mkMsg(u)); eq(sales.length, 0); ok(texts(b).includes("matn orqali"), texts(b));
+    await routeVoiceMessage(b, mkMsg(u)); eq(sales.length, 0); ok(lastButtons(b)?.[0].callback_data === "vsale_ok");
+});
+test("AI ishlamaydi + zahira ham o'qiy olmaydi → saqlanmaydi, eshitilgan matn ko'rsatiladi", async () => {
+    reset(); const u = nu(), b = mkBot(); spoken = "tort bir necha so'm"; aiFail = Object.assign(new Error("x"), { status: 429, code: "insufficient_quota" });
+    await routeVoiceMessage(b, mkMsg(u)); eq(sales.length, 0); ok(texts(b).includes("matn orqali") && texts(b).includes("Eshitildi"), texts(b));
 });
 test("AI ishlamaydi + zahira parse qildi, lekin shubhali → tasdiq so'raydi (avtomatik saqlamaydi)", async () => {
     reset(); const u = nu(), b = mkBot(); spoken = "Tort 140000 Sham 2ta 90000000"; aiFail = new Error("net"); aiFail.status = 500;
