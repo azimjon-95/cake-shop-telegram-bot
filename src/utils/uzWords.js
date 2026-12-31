@@ -56,9 +56,7 @@ function wordsToDigits(input) {
         out.push(raw[i]); i++;
     }
     return out.join(" ")
-        .replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/^[,\s]+|[,\s]+$/g, "")
-        // Vergulsiz aytilgan keyingi mahsulot
-        .replace(/(\d{4,}) (?=(?!ga\b|dan\b|berdi\b|tel\b|ta\b|dona\b)\p{L}{2,})/gu, "$1, ");
+        .replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/^[,\s]+|[,\s]+$/g, "");
 }
 
 module.exports = { wordsToDigits };

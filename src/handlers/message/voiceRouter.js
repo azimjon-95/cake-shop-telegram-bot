@@ -8,6 +8,7 @@ const { transcribeTelegramVoice } = require("../../services/stt");
 const { processSaleInput }        = require("./saleMessage");
 const { normalizeSaleTextWithAI } = require("../../services/aiSale");
 const { wordsToDigits } = require("../../utils/uzWords");
+const { arrange } = require("../../utils/shopCatalog");
 const { normalizeExpenseVoiceText } = require("../../services/aiExpense");
 const { VoiceError }              = require("../../services/openai");
 const { getVoiceConfig }          = require("../../services/voiceConfig");
@@ -270,9 +271,10 @@ async function handleSaleVoice(bot, msg, cfg) {
                 normalized = await normalizeSaleTextWithAI(spoken, { deadline });
             } catch (aiErr) {
                 logVoiceError("sale-ai", aiErr);
-                normalized = wordsToDigits(spoken); usedFallback = true;
+                const digits = wordsToDigits(spoken); usedFallback = true;
+                normalized = arrange(digits);
                 // so'zdan o'girilgan yoki AI umuman yo'q (balans/kalit) — faqat tasdiq bilan saqlanadi
-                mustConfirm = normalized !== spoken || ["OPENAI_QUOTA_OR_LIMIT", "OPENAI_AUTH_FAILED"].includes(aiErr?.code);
+                mustConfirm = digits !== spoken || ["OPENAI_QUOTA_OR_LIMIT", "OPENAI_AUTH_FAILED"].includes(aiErr?.code);
                 // zahira ham o'qiy olmadi: eshitilgan matn ko'rsatiladi
                 if (!parseSaleMessage(normalized).items.some(i => i.price >= 1000)) { aiErr.spoken = spoken; throw aiErr; }
             }

@@ -3,8 +3,9 @@ const path = require("path");
 const { test, eq, run } = require("./_harness");
 const R = (p) => path.join(__dirname, "..", "src", p);
 const { wordsToDigits } = require(R("utils/uzWords"));
+const { arrange } = require(R("utils/shopCatalog"));
 const { parseSaleMessage } = require(R("utils/parseSale"));
-const lines = (t) => parseSaleMessage(wordsToDigits(t)).items.map(i => [i.name.toLowerCase(), i.qty, i.price]);
+const lines = (t) => parseSaleMessage(arrange(wordsToDigits(t))).items.map(i => [i.name.toLowerCase(), i.qty, i.price]);
 
 test("so'zli summalar", () => {
     eq(lines("Napoleon bir yuz qirq ming so‘m."), [["napoleon", 1, 140000]]);
@@ -19,5 +20,17 @@ test("miqdor", () => eq(lines("Sham ikkita besh ming"), [["sham", 2, 5000]]));
 test("tort so'zi 4 emas, yolg'iz 'bir' narx emas", () => {
     eq(wordsToDigits("bir tort yuz ming"), "bir tort 100000");
     eq(lines("to‘rt yuz ming tort"), lines("400000 tort"));
+});
+test("haqiqiy Avoz matnlari: narx oldin, adashgan nom, ichimlik", () => {
+    const want = [["tort damashniy", 1, 150000], ["coca cola", 1, 15000]];
+    eq(lines("Yuz ellik mingga tort damashniy sotildi, o'n besh mingga cola."), want);
+    eq(lines("Yuz ellik ming ga tort domashniy sotildi, o'n besh ming ga coca cola."), want);
+    eq(lines("Port domashniy yuz qirq ming, coca cola o'n besh ming."), [["tort damashniy", 1, 140000], ["coca cola", 1, 15000]]);
+    eq(lines("yuz ming tort bonjur o'n besh ming pepsi"), [["tort bonjur", 1, 100000], ["pepsi", 1, 15000]]);
+});
+test("qarz, telefon, notanish nom saqlanadi", () => {
+    eq(arrange("sham 2 ta 5000"), "Sham 2 ta 5000");
+    eq(arrange("tort 140000 berdi 100000"), "Tort 140000 berdi 100000");
+    eq(arrange("asalli 90000 tel 901234567"), "Asalli 90000 tel 901234567");
 });
 run("UZ NUMBERS");
