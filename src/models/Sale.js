@@ -27,7 +27,9 @@ const SaleSchema = new mongoose.Schema(
         debtTotal: { type: Number, required: true }, // total - paidTotal
         createdAt: { type: Date, default: Date.now, index: true }, // ✅ index
         // Idempotentlik kaliti (masalan "voice:<chatId>:<messageId>"). Faqat yangi yozuvlarda; eski ma'lumotga ta'sir yo'q
-        idemKey: { type: String }
+        idemKey: { type: String },
+        // Guruhdagi SOTUV xabari: o'chirilganda shu xabar tahrirlanadi
+        groupMsg: { chatId: String, messageId: Number, text: String }
     },
     { versionKey: false }
 );

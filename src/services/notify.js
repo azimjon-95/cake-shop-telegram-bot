@@ -12,8 +12,9 @@ async function sendToGroup(bot, text, opts = {}) {
     const body = noHeader ? String(text) : `${branchHeader(branch)}\n${text}`;
     // Amal bazaga yozib bo'lingan: guruh xatosi uni qayta kiritishga undamasin
     try {
-        await bot.sendMessage(chatId, body, { parse_mode: "HTML", ...rest });
-        return true;
+        const sent = await bot.sendMessage(chatId, body, { parse_mode: "HTML", ...rest });
+        // Keyin tahrirlash uchun xabar manzili (qaytmasa — shunchaki true)
+        return sent?.message_id ? { chatId: String(chatId), messageId: sent.message_id, text: body } : true;
     } catch (e) {
         console.error("GROUP_SEND_ERROR:", e?.message || e);
         return false;

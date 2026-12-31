@@ -25,6 +25,21 @@ async function inTx(fn) {
         await session.endSession();
     }
 }
+async function markGroupSaleDeleted(bot, sale, reason) {
+    const g = sale.groupMsg;
+    if (!g?.messageId || !g.chatId || !g.text) return false;
+    try {
+        await bot.editMessageText(
+            `🗑 <b>O‘CHIRILDI</b> · ID <code>${sale.orderNo}</code>\n<s>${g.text}</s>\n📝 Sabab: <b>${escapeHtml(reason)}</b>`,
+            { chat_id: g.chatId, message_id: g.messageId, parse_mode: "HTML" }
+        );
+        return true;
+    } catch (e) {
+        console.error("GROUP_EDIT_ERROR:", e?.message || e);
+        return false;
+    }
+}
+
 // Boshqa filial yozuvini faqat admin o'chira oladi
 const canTouch = (doc, userId) => isAdminId(userId) || sameBranch(doc?.branchId, currentBranch());
 
@@ -155,15 +170,18 @@ async function handleDeleteMessage(bot, chatId, userId, text) {
 
             await bot.sendMessage(chatId, `✅ Sotuv o‘chirildi.\n🆔 ID: ${sale.orderNo}`);
 
-            await sendToGroup(
-                bot,
-                `🗑 <b>SOTUV O‘CHIRILDI</b>\n\n` +
-                `🆔 ID: <code>${sale.orderNo}</code>\n` +
-                `👤 Sotuvchi: <b>${escapeHtml(sale.seller?.tgName || "-")}</b>\n` +
-                `💰 Tushgan: <b>${formatMoney(sale.paidTotal)}</b> so'm\n` +
-                `📝 Sabab: <b>${escapeHtml(reason)}</b>`,
-                { parse_mode: "HTML", branchId: saleBranch }
-            );
+            // Guruhdagi o'sha sotuv xabari tahrirlanadi; bo'lmasa (eski sotuv) alohida xabar
+            if (!(await markGroupSaleDeleted(bot, sale, reason))) {
+                await sendToGroup(
+                    bot,
+                    `🗑 <b>SOTUV O‘CHIRILDI</b>\n\n` +
+                    `🆔 ID: <code>${sale.orderNo}</code>\n` +
+                    `👤 Sotuvchi: <b>${escapeHtml(sale.seller?.tgName || "-")}</b>\n` +
+                    `💰 Tushgan: <b>${formatMoney(sale.paidTotal)}</b> so'm\n` +
+                    `📝 Sabab: <b>${escapeHtml(reason)}</b>`,
+                    { parse_mode: "HTML", branchId: saleBranch }
+                );
+            }
 
             return { handled: true };
         }

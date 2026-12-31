@@ -2,6 +2,7 @@ const { MIN_QR_PAID } = require("../../config");
 const { parseSaleMessage } = require("../../utils/parseSale");
 const { itemsToText, deleteSaleKeyboard, printReceiptButton, mergeKeyboardsAbove } = require("../../logic/ui");
 const { saveSaleWithTx } = require("../../logic/storage");
+const Sale = require("../../models/Sale");
 const { saleNotifyText } = require("../../utils/report");
 const { sendToGroup } = require("../../services/notify");
 const { createReceiptTokenIfNeeded } = require("../../services/receipt");
@@ -111,7 +112,13 @@ async function saveParsedSale(bot, chatId, parsed, seller, idemKey) {
     // ✅ PWA ga avtomatik print signal
     emitPrintSignal({ sale, receiptToken });
 
-    if ((await sendToGroup(bot, notify)) === false) {
+    const groupMsg = await sendToGroup(bot, notify);
+    if (groupMsg?.messageId) {
+        // Saqlanmasa ham sotuv buzilmaydi: o'chirishda alohida xabar yuboriladi
+        try { await Sale.updateOne({ _id: sale._id }, { $set: { groupMsg } }); }
+        catch (e) { console.error("GROUP_MSG_SAVE_ERROR:", e?.message || e); }
+    }
+    if (groupMsg === false) {
         await bot.sendMessage(chatId, "⚠️ Sotuv saqlandi, lekin guruhga yuborilmadi. Qayta kiritmang.");
     }
 

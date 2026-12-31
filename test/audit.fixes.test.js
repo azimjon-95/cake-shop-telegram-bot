@@ -121,4 +121,33 @@ test("kirim va chiqim o'chirish: har filialda o'z balansi, takrorlansa ikki mart
     eq([sup.debt, sup.branchDebts.toda], [180000, 90000], "firma qarzi filiallar bo'yicha");
 });
 
+test("sotuv o'chirilsa guruhdagi o'sha xabar tahrirlanadi, yangi xabar ketmaydi", async () => {
+    process.env.GROUP_CHAT_ID = "-100";
+    const Sale = require(R("models/Sale")), Debt = require(R("models/Debt"));
+    const { redis } = require(R("services/auth"));
+    const { handleDeleteMessage } = require(R("logic/deleteFlow"));
+    let sale;
+    Sale.findById = async () => sale;
+    Sale.findOneAndDelete = async () => sale;
+    Debt.findOne = () => ({ session: async () => null });
+    const edits = [], sends = [];
+    let editFails = false;
+    const bot = {
+        sendMessage: async (c) => { sends.push(String(c)); return { message_id: 9 }; },
+        editMessageText: async (t, o) => { if (editFails) throw new Error("x"); edits.push([t, o.chat_id, o.message_id]); },
+    };
+    const del = async (groupMsg) => {
+        sale = { _id: "s1", orderNo: "6090", branchId: "sang", paidTotal: 0, seller: { tgName: "A" }, groupMsg };
+        await redis.set("await_del:1", JSON.stringify({ step: "reason", type: "sale", id: "s1" }));
+        sends.length = 0; edits.length = 0;
+        await handleDeleteMessage(bot, 1, 1, "Test <b>");
+    };
+    const msg = { chatId: "-100", messageId: 5, text: "<b>SOTUV</b>" };
+    await del(msg);
+    eq(edits.length, 1); eq(edits[0].slice(1), ["-100", 5]); ok(edits[0][0].includes("<s><b>SOTUV</b></s>") && edits[0][0].includes("Test &lt;b&gt;"), edits[0][0]);
+    eq(sends, ["1"], "faqat sotuvchiga javob");
+    await del(undefined); eq(sends, ["1", "-100"], "eski sotuv: alohida xabar");
+    editFails = true; await del(msg); eq(sends, ["1", "-100"], "tahrir bo'lmasa alohida xabar");
+});
+
 run("AUDIT TUZATISHLARI");
